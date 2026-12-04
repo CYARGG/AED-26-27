@@ -9,10 +9,7 @@ healkristin: $(OBJ)
 %.o: %.c $(wildcard *.h)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-debug: CFLAGS = -Wall -std=c99 -g
-debug: clean healkristin
-
 clean:
 	rm -f healkristin *.o
 
-.PHONY: clean debug
+.PHONY: clean
