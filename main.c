@@ -2,6 +2,7 @@
 #include "handler.h"
 #include "mst.h"
 #include "position.h"
+#include "route.h"
 #include "union.h"
 #include <stdbool.h>
 #include <stdio.h>
@@ -105,8 +106,14 @@ int main(int argc, char *argv[]) {
     goto cleanup;
 
   while (fscanf(files[QUESTS], " Task%d", &task) == 1) {
-    if (task == 3 || task == 4) {
+    if (task == 3 || task == 4 || task == 6) {
       if (fscanf(files[QUESTS], "%d", &arg) != 1)
+        goto cleanup;
+    }
+    /* a Task5 e a Task6 usam as ligações da Task5: calculam-se só uma vez */
+    if ((task == 5 || task == 6) && tree == NULL) {
+      tree = mst_initialize(list_of_clusters, coordinates, ncity);
+      if (tree == NULL)
         goto cleanup;
     }
     switch (task) {
@@ -145,10 +152,9 @@ int main(int argc, char *argv[]) {
       break;
 
     case 5:
-      if (tree == NULL) {
-        tree = mst_initialize(list_of_clusters, coordinates, ncity);
-        if (tree == NULL)
-          goto cleanup;
+      if (mst_get_count(tree) == 0) { /* um só cluster: não há nada a ligar */
+        fprintf(results_file, "Task5 0\n");
+        break;
       }
       fprintf(results_file, "Task5 %.2f\n", mst_get_total(tree));
       for (int i = 0; i < mst_get_count(tree); i++) {
@@ -158,9 +164,27 @@ int main(int argc, char *argv[]) {
       fprintf(results_file, "\n");
       break;
 
-    case 6:
-
+    case 6: {
+      if (arg < 1 || arg > ncity) { /* cidade inexistente */
+        fprintf(results_file, "Task6 %d -2\n", arg);
+        break;
+      }
+      if (mst_get_count(tree) == 0) { /* um só cluster: não há nada a ligar */
+        fprintf(results_file, "Task6 0.00\n");
+        break;
+      }
+      route *path = route_find(tree, coordinates, arg);
+      if (path == NULL)
+        goto cleanup;
+      fprintf(results_file, "Task6 %.2f\n", route_get_transition_cost(path));
+      for (int i = 0; i < route_get_count(path); i++) {
+        fprintf(results_file, "%d %d %.2f\n", route_get_from(path, i),
+                route_get_to(path, i), route_get_distance(path, i));
+      }
+      fprintf(results_file, "\n");
+      route_cleanup(path);
       break;
+    }
     }
   }
   exit_code = EXIT_SUCCESS;
